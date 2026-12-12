@@ -8,12 +8,14 @@ import (
 
 func (c *Conveyer) Run(parentCtx context.Context) error {
 	c.stateMu.Lock()
+
 	if c.isRunning {
 		c.stateMu.Unlock()
 		return ErrAlreadyRunning
 	}
 
 	c.isRunning = true
+
 	stepsToRun := make([]pipelineStep, len(c.steps))
 	copy(stepsToRun, c.steps)
 	c.stateMu.Unlock()
@@ -22,13 +24,17 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 	defer cancel()
 
 	var waitGroup sync.WaitGroup
+
 	var firstErr error
+
 	var errMu sync.Mutex
 
 	for _, step := range stepsToRun {
 		waitGroup.Add(1)
+
 		go func(s pipelineStep) {
 			defer waitGroup.Done()
+
 			if err := s(ctx); err != nil {
 				errMu.Lock()
 				if firstErr == nil {
@@ -44,8 +50,10 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 
 	c.shutdownOnce.Do(func() {
 		close(c.shutdownCh)
+
 		c.stateMu.Lock()
 		defer c.stateMu.Unlock()
+
 		for _, channel := range c.registry {
 			close(channel)
 		}
