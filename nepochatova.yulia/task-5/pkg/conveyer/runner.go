@@ -11,6 +11,7 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 
 	if c.isRunning {
 		c.stateMu.Unlock()
+
 		return ErrAlreadyRunning
 	}
 
@@ -39,6 +40,7 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 				errMu.Lock()
 				if firstErr == nil {
 					firstErr = err
+
 					cancel()
 				}
 				errMu.Unlock()
