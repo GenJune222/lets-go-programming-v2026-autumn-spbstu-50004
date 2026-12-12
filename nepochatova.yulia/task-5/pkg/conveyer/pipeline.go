@@ -7,8 +7,8 @@ import (
 )
 
 var (
-	ErrChannelNotFound = errors.New("channel not found")
-	ErrAlreadyRunning  = errors.New("conveyer is already running")
+	ErrChanNotFound   = errors.New("chan not found")
+	ErrAlreadyRunning = errors.New("conveyer is already running")
 )
 
 const UndefinedOutput = "undefined"
@@ -20,9 +20,8 @@ type Conveyer struct {
 	registry   map[string]chan string
 	steps      []pipelineStep
 
-	stateMu   sync.RWMutex
-	isRunning bool
-
+	stateMu      sync.RWMutex
+	isRunning    bool
 	shutdownOnce sync.Once
 	shutdownCh   chan struct{}
 }
@@ -31,11 +30,16 @@ func New(bufSize int) *Conveyer {
 	if bufSize < 0 {
 		bufSize = 0
 	}
+
 	return &Conveyer{
 		bufferSize: bufSize,
 		registry:   make(map[string]chan string),
 		steps:      make([]pipelineStep, 0),
-		shutdownCh: make(chan struct{}),
+
+		stateMu:      sync.RWMutex{},
+		isRunning:    false,
+		shutdownOnce: sync.Once{},
+		shutdownCh:   make(chan struct{}),
 	}
 }
 
@@ -43,28 +47,30 @@ func (c *Conveyer) getOrCreateChannel(name string) chan string {
 	c.stateMu.Lock()
 	defer c.stateMu.Unlock()
 
-	if ch, ok := c.registry[name]; ok {
-		return ch
+	if channel, ok := c.registry[name]; ok {
+		return channel
 	}
-	ch := make(chan string, c.bufferSize)
-	c.registry[name] = ch
-	return ch
+
+	channel := make(chan string, c.bufferSize)
+	c.registry[name] = channel
+
+	return channel
 }
 
 func (c *Conveyer) RegisterDecorator(
-	fn func(ctx context.Context, in chan string, out chan string) error,
+	handler func(ctx context.Context, in chan string, out chan string) error,
 	input, output string,
 ) {
 	inCh, outCh := c.getOrCreateChannel(input), c.getOrCreateChannel(output)
 	c.stateMu.Lock()
 	c.steps = append(c.steps, func(ctx context.Context) error {
-		return fn(ctx, inCh, outCh)
+		return handler(ctx, inCh, outCh)
 	})
 	c.stateMu.Unlock()
 }
 
 func (c *Conveyer) RegisterMultiplexer(
-	fn func(ctx context.Context, ins []chan string, out chan string) error,
+	handler func(ctx context.Context, ins []chan string, out chan string) error,
 	inputs []string,
 	output string,
 ) {
@@ -72,17 +78,17 @@ func (c *Conveyer) RegisterMultiplexer(
 	for i, in := range inputs {
 		inChans[i] = c.getOrCreateChannel(in)
 	}
-	outCh := c.getOrCreateChannel(output)
 
+	outCh := c.getOrCreateChannel(output)
 	c.stateMu.Lock()
 	c.steps = append(c.steps, func(ctx context.Context) error {
-		return fn(ctx, inChans, outCh)
+		return handler(ctx, inChans, outCh)
 	})
 	c.stateMu.Unlock()
 }
 
 func (c *Conveyer) RegisterSeparator(
-	fn func(ctx context.Context, in chan string, outs []chan string) error,
+	handler func(ctx context.Context, in chan string, outs []chan string) error,
 	input string,
 	outputs []string,
 ) {
@@ -94,7 +100,7 @@ func (c *Conveyer) RegisterSeparator(
 
 	c.stateMu.Lock()
 	c.steps = append(c.steps, func(ctx context.Context) error {
-		return fn(ctx, inCh, outChans)
+		return handler(ctx, inCh, outChans)
 	})
 	c.stateMu.Unlock()
 }

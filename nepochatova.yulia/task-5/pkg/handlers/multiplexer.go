@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 )
@@ -9,15 +10,15 @@ import (
 const noMultiplexerWord = "no multiplexer"
 
 func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan string) error {
-	var wg sync.WaitGroup
+	var waitGroup sync.WaitGroup
 
-	readChan := func(in chan string) {
-		defer wg.Done()
+	readChan := func(inCh chan string) {
+		defer waitGroup.Done()
 		for {
 			select {
 			case <-ctx.Done():
 				return
-			case val, ok := <-in:
+			case val, ok := <-inCh:
 				if !ok {
 					return
 				}
@@ -34,10 +35,13 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 	}
 
 	for _, ch := range inputs {
-		wg.Add(1)
+		waitGroup.Add(1)
 		go readChan(ch)
 	}
 
-	wg.Wait()
-	return ctx.Err()
+	waitGroup.Wait()
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("multiplexer: %w", err)
+	}
+	return nil
 }
