@@ -2,6 +2,7 @@ package conveyer
 
 import (
 	"context"
+	"fmt"
 	"sync"
 )
 
@@ -11,6 +12,7 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 		c.stateMu.Unlock()
 		return ErrAlreadyRunning
 	}
+
 	c.isRunning = true
 	stepsToRun := make([]pipelineStep, len(c.steps))
 	copy(stepsToRun, c.steps)
@@ -19,14 +21,14 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 	ctx, cancel := context.WithCancel(parentCtx)
 	defer cancel()
 
-	var wg sync.WaitGroup
+	var waitGroup sync.WaitGroup
 	var firstErr error
 	var errMu sync.Mutex
 
 	for _, step := range stepsToRun {
-		wg.Add(1)
+		waitGroup.Add(1)
 		go func(s pipelineStep) {
-			defer wg.Done()
+			defer waitGroup.Done()
 			if err := s(ctx); err != nil {
 				errMu.Lock()
 				if firstErr == nil {
@@ -38,16 +40,20 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 		}(step)
 	}
 
-	wg.Wait()
+	waitGroup.Wait()
 
 	c.shutdownOnce.Do(func() {
 		close(c.shutdownCh)
 		c.stateMu.Lock()
 		defer c.stateMu.Unlock()
-		for _, ch := range c.registry {
-			close(ch)
+		for _, channel := range c.registry {
+			close(channel)
 		}
 	})
 
-	return firstErr
+	if firstErr != nil {
+		return fmt.Errorf("run: %w", firstErr)
+	}
+
+	return nil
 }
