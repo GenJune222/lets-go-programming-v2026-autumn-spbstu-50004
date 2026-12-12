@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"sync"
 )
@@ -14,6 +13,7 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 
 	readChan := func(inCh chan string) {
 		defer waitGroup.Done()
+
 		for {
 			select {
 			case <-ctx.Done():
@@ -22,9 +22,11 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 				if !ok {
 					return
 				}
+
 				if strings.Contains(val, noMultiplexerWord) {
 					continue
 				}
+
 				select {
 				case <-ctx.Done():
 					return
@@ -36,12 +38,11 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 
 	for _, ch := range inputs {
 		waitGroup.Add(1)
+
 		go readChan(ch)
 	}
 
 	waitGroup.Wait()
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("multiplexer: %w", err)
-	}
+
 	return nil
 }

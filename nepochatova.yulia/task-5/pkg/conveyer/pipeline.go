@@ -52,6 +52,7 @@ func (c *Conveyer) getOrCreateChannel(name string) chan string {
 	}
 
 	channel := make(chan string, c.bufferSize)
+
 	c.registry[name] = channel
 
 	return channel
@@ -62,6 +63,7 @@ func (c *Conveyer) RegisterDecorator(
 	input, output string,
 ) {
 	inCh, outCh := c.getOrCreateChannel(input), c.getOrCreateChannel(output)
+
 	c.stateMu.Lock()
 	c.steps = append(c.steps, func(ctx context.Context) error {
 		return handler(ctx, inCh, outCh)
@@ -75,11 +77,13 @@ func (c *Conveyer) RegisterMultiplexer(
 	output string,
 ) {
 	inChans := make([]chan string, len(inputs))
+
 	for i, in := range inputs {
 		inChans[i] = c.getOrCreateChannel(in)
 	}
 
 	outCh := c.getOrCreateChannel(output)
+
 	c.stateMu.Lock()
 	c.steps = append(c.steps, func(ctx context.Context) error {
 		return handler(ctx, inChans, outCh)
@@ -93,7 +97,9 @@ func (c *Conveyer) RegisterSeparator(
 	outputs []string,
 ) {
 	inCh := c.getOrCreateChannel(input)
+
 	outChans := make([]chan string, len(outputs))
+
 	for i, out := range outputs {
 		outChans[i] = c.getOrCreateChannel(out)
 	}

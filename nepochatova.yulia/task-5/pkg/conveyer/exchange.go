@@ -5,6 +5,8 @@ import (
 	"fmt"
 )
 
+var errStopped = errors.New("conveyer is stopped")
+
 func (c *Conveyer) Send(channelName string, payload string) error {
 	c.stateMu.RLock()
 	channel, ok := c.registry[channelName]
@@ -16,13 +18,13 @@ func (c *Conveyer) Send(channelName string, payload string) error {
 
 	select {
 	case <-c.shutdownCh:
-		return fmt.Errorf("send: %w", errors.New("conveyer is stopped"))
+		return fmt.Errorf("send: %w", errStopped)
 	default:
 	}
 
 	select {
 	case <-c.shutdownCh:
-		return fmt.Errorf("send: %w", errors.New("conveyer is stopped"))
+		return fmt.Errorf("send: %w", errStopped)
 	case channel <- payload:
 		return nil
 	}
