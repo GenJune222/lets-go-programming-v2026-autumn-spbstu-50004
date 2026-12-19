@@ -38,11 +38,13 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 
 			if err := s(ctx); err != nil {
 				errMu.Lock()
+
 				if firstErr == nil {
 					firstErr = err
 
 					cancel()
 				}
+
 				errMu.Unlock()
 			}
 		}(step)
@@ -51,6 +53,9 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 	waitGroup.Wait()
 
 	c.shutdownOnce.Do(func() {
+		c.sendMu.Lock()
+		defer c.sendMu.Unlock()
+
 		close(c.shutdownCh)
 
 		c.stateMu.Lock()

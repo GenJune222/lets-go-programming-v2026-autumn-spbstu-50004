@@ -21,6 +21,7 @@ type Conveyer struct {
 	steps      []pipelineStep
 
 	stateMu      sync.RWMutex
+	sendMu       sync.RWMutex
 	isRunning    bool
 	shutdownOnce sync.Once
 	shutdownCh   chan struct{}

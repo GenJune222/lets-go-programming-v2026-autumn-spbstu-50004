@@ -16,6 +16,9 @@ func (c *Conveyer) Send(channelName string, payload string) error {
 		return ErrChanNotFound
 	}
 
+	c.sendMu.RLock()
+	defer c.sendMu.RUnlock()
+
 	select {
 	case <-c.shutdownCh:
 		return fmt.Errorf("send: %w", errStopped)
