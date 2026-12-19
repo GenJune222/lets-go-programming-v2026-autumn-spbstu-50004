@@ -38,6 +38,7 @@ func New(bufSize int) *Conveyer {
 		steps:      make([]pipelineStep, 0),
 
 		stateMu:      sync.RWMutex{},
+		sendMu:       sync.RWMutex{},
 		isRunning:    false,
 		shutdownOnce: sync.Once{},
 		shutdownCh:   make(chan struct{}),

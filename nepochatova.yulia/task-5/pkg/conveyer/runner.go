@@ -33,21 +33,7 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 	for _, step := range stepsToRun {
 		waitGroup.Add(1)
 
-		go func(s pipelineStep) {
-			defer waitGroup.Done()
-
-			if err := s(ctx); err != nil {
-				errMu.Lock()
-
-				if firstErr == nil {
-					firstErr = err
-
-					cancel()
-				}
-
-				errMu.Unlock()
-			}
-		}(step)
+		go c.executeStep(ctx, step, &waitGroup, &errMu, &firstErr, cancel)
 	}
 
 	waitGroup.Wait()
@@ -71,4 +57,27 @@ func (c *Conveyer) Run(parentCtx context.Context) error {
 	}
 
 	return nil
+}
+
+func (c *Conveyer) executeStep(
+	ctx context.Context,
+	step pipelineStep,
+	waitGroup *sync.WaitGroup,
+	errMu *sync.Mutex,
+	firstErr *error,
+	cancel context.CancelFunc,
+) {
+	defer waitGroup.Done()
+
+	if err := step(ctx); err != nil {
+		errMu.Lock()
+
+		if *firstErr == nil {
+			*firstErr = err
+
+			cancel()
+		}
+
+		errMu.Unlock()
+	}
 }
