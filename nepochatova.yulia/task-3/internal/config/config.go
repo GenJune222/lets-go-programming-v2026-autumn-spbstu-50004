@@ -29,6 +29,7 @@ func Load(path string) (Settings, error) {
 	if trimmed == "" {
 		return Settings{}, errBlankConfigPath
 	}
+
 	cleanPath := filepath.Clean(trimmed)
 
 	raw, err := os.ReadFile(cleanPath)
@@ -49,6 +50,7 @@ func Load(path string) (Settings, error) {
 		if err == nil {
 			return Settings{}, errMultipleYAMLDocs
 		}
+
 		return Settings{}, fmt.Errorf("check trailing YAML in %q: %w", cleanPath, err)
 	}
 
@@ -62,11 +64,13 @@ func validate(cfg Settings) (Settings, error) {
 	if cfg.InputFile == "" {
 		return Settings{}, errEmptyInputPath
 	}
+
 	if cfg.OutputFile == "" {
 		return Settings{}, errEmptyOutputPath
 	}
 
 	cfg.InputFile = filepath.Clean(cfg.InputFile)
 	cfg.OutputFile = filepath.Clean(cfg.OutputFile)
+
 	return cfg, nil
 }

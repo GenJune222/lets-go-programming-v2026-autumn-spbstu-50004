@@ -11,17 +11,15 @@ import (
 )
 
 var (
-	errNumCodeEmpty   = errors.New("NumCode is empty")
-	errValueEmpty     = errors.New("Value is empty")
-	errValueNotFinite = errors.New("Value must be a finite number")
+	errNumCodeEmpty   = errors.New("numCode is empty")
+	errValueEmpty     = errors.New("value is empty")
+	errValueNotFinite = errors.New("value must be a finite number")
 )
 
 type Rate struct {
 	NumCode  int     `json:"num_code"  xml:"NumCode"`
 	CharCode string  `json:"char_code" xml:"CharCode"`
 	Value    float64 `json:"value"     xml:"Value"`
-
-	valid bool
 }
 
 func (r *Rate) UnmarshalXML(decoder *xml.Decoder, start xml.StartElement) error {
@@ -35,30 +33,20 @@ func (r *Rate) UnmarshalXML(decoder *xml.Decoder, start xml.StartElement) error 
 		return fmt.Errorf("decode element: %w", err)
 	}
 
-	numCode, err := parseNumCode(raw.NumCode)
-	if err != nil {
-		*r = Rate{valid: false}
-		return nil
-	}
+	numCode, _ := parseNumCode(raw.NumCode)
 
 	value, err := parseCommaFloat(raw.Value)
 	if err != nil {
-		*r = Rate{valid: false}
-		return nil
+		value = 0
 	}
 
 	*r = Rate{
 		NumCode:  numCode,
 		CharCode: strings.TrimSpace(raw.CharCode),
 		Value:    value,
-		valid:    true,
 	}
 
 	return nil
-}
-
-func (r Rate) IsValid() bool {
-	return r.valid
 }
 
 func parseNumCode(input string) (int, error) {
