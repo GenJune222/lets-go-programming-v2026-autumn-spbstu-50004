@@ -29,6 +29,7 @@ func ParseXML(path string) ([]currency.Rate, error) {
 	if trimmed == "" {
 		return nil, errBlankXMLPath
 	}
+
 	cleanPath := filepath.Clean(trimmed)
 
 	raw, err := os.ReadFile(cleanPath)
@@ -47,9 +48,18 @@ func ParseXML(path string) ([]currency.Rate, error) {
 	if doc.XMLName.Local != "ValCurs" {
 		return nil, fmt.Errorf("%w: got %q", errInvalidRootTag, doc.XMLName.Local)
 	}
-	if len(doc.Valutes) == 0 {
+
+	validRates := make([]currency.Rate, 0, len(doc.Valutes))
+
+	for _, rate := range doc.Valutes {
+		if rate.IsValid() {
+			validRates = append(validRates, rate)
+		}
+	}
+
+	if len(validRates) == 0 {
 		return nil, errNoValutes
 	}
 
-	return doc.Valutes, nil
+	return validRates, nil
 }

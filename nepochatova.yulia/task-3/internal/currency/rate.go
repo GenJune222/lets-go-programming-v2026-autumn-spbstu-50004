@@ -2,6 +2,7 @@ package currency
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -9,66 +10,89 @@ import (
 	"strings"
 )
 
+var (
+	errNumCodeEmpty   = errors.New("NumCode is empty")
+	errValueEmpty     = errors.New("Value is empty")
+	errValueNotFinite = errors.New("Value must be a finite number")
+)
+
 type Rate struct {
-	NumCode  int     `xml:"NumCode"  json:"num_code"`
-	CharCode string  `xml:"CharCode" json:"char_code"`
-	Value    float64 `xml:"Value"    json:"value"`
+	NumCode  int     `json:"num_code"  xml:"NumCode"`
+	CharCode string  `json:"char_code" xml:"CharCode"`
+	Value    float64 `json:"value"     xml:"Value"`
+
+	valid bool
 }
 
-func (r *Rate) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
+func (r *Rate) UnmarshalXML(decoder *xml.Decoder, start xml.StartElement) error {
 	var raw struct {
 		NumCode  string `xml:"NumCode"`
 		CharCode string `xml:"CharCode"`
 		Value    string `xml:"Value"`
 	}
-	if err := d.DecodeElement(&raw, &start); err != nil {
-		return err
+
+	if err := decoder.DecodeElement(&raw, &start); err != nil {
+		return fmt.Errorf("decode element: %w", err)
 	}
 
 	numCode, err := parseNumCode(raw.NumCode)
 	if err != nil {
-		return err
+		*r = Rate{valid: false}
+		return nil
 	}
 
 	value, err := parseCommaFloat(raw.Value)
 	if err != nil {
-		return err
+		*r = Rate{valid: false}
+		return nil
 	}
 
 	*r = Rate{
 		NumCode:  numCode,
 		CharCode: strings.TrimSpace(raw.CharCode),
 		Value:    value,
+		valid:    true,
 	}
+
 	return nil
 }
 
-func parseNumCode(s string) (int, error) {
-	trimmed := strings.TrimSpace(s)
-	if trimmed == "" {
-		return 0, fmt.Errorf("NumCode is empty")
-	}
-	n, err := strconv.Atoi(trimmed)
-	if err != nil {
-		return 0, fmt.Errorf("invalid NumCode %q: %w", s, err)
-	}
-	return n, nil
+func (r Rate) IsValid() bool {
+	return r.valid
 }
 
-func parseCommaFloat(s string) (float64, error) {
-	trimmed := strings.TrimSpace(s)
+func parseNumCode(input string) (int, error) {
+	trimmed := strings.TrimSpace(input)
 	if trimmed == "" {
-		return 0, fmt.Errorf("Value is empty")
+		return 0, errNumCodeEmpty
 	}
-	normalized := strings.ReplaceAll(trimmed, ",", ".")
-	v, err := strconv.ParseFloat(normalized, 64)
+
+	numCode, err := strconv.Atoi(trimmed)
 	if err != nil {
-		return 0, fmt.Errorf("invalid Value %q: %w", s, err)
+		return 0, fmt.Errorf("invalid NumCode %q: %w", input, err)
 	}
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return 0, fmt.Errorf("Value %q must be a finite number", s)
+
+	return numCode, nil
+}
+
+func parseCommaFloat(input string) (float64, error) {
+	trimmed := strings.TrimSpace(input)
+	if trimmed == "" {
+		return 0, errValueEmpty
 	}
-	return v, nil
+
+	normalized := strings.ReplaceAll(trimmed, ",", ".")
+
+	value, err := strconv.ParseFloat(normalized, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid Value %q: %w", input, err)
+	}
+
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return 0, fmt.Errorf("%w: %q", errValueNotFinite, input)
+	}
+
+	return value, nil
 }
 
 func SortByValueDescending(rates []Rate) {
