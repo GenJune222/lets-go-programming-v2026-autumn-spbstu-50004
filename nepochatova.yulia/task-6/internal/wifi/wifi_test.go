@@ -17,8 +17,10 @@ var errInterfacesFailure = errors.New("interfaces failure")
 
 func parseTestMAC(t *testing.T, macStr string) net.HardwareAddr {
 	t.Helper()
+
 	addr, err := net.ParseMAC(macStr)
 	require.NoError(t, err)
+
 	return addr
 }
 

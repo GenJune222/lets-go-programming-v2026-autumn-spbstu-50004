@@ -89,6 +89,7 @@ func executeDBCase(t *testing.T, tc dbTestCase, call func(db.DBService) ([]strin
 
 	mockDB, mock, err := sqlmock.New()
 	require.NoError(t, err)
+
 	defer func() { _ = mockDB.Close() }()
 
 	tc.setup(mock)
@@ -98,9 +99,11 @@ func executeDBCase(t *testing.T, tc dbTestCase, call func(db.DBService) ([]strin
 	if tc.wantErr != nil {
 		require.ErrorIs(t, err, tc.wantErr)
 	}
+
 	if tc.wantErrPart != "" {
 		require.ErrorContains(t, err, tc.wantErrPart)
 	}
+
 	if tc.wantErr != nil || tc.wantErrPart != "" {
 		require.Nil(t, got)
 	} else {
